@@ -1,0 +1,69 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2867
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 getwd()\
+list.files()\
+install.packages(c("ggplot2"))\
+\
+library(ggplot2)\
+# Read data\
+raw <- read.csv("Data.csv", check.names = FALSE)\
+\
+# The first row (excluding first column) contains group labels for each sample column\
+group_row <- raw[1, -1]                 # groups for each sample column\
+groups <- as.character(unlist(group_row))\
+names(groups) <- colnames(raw)[-1]      # name groups by sample column\
+\
+# Remove the label row so remaining rows are numeric features\
+dat <- raw[-1, ]\
+\
+# Feature IDs are in first column\
+feature_id <- dat[[1]]\
+\
+# Convert the rest to numeric matrix\
+X <- as.matrix(dat[, -1])\
+X <- apply(X, 2, as.numeric)            # force numeric\
+rownames(X) <- feature_id               # features as rows\
+colnames(X) <- colnames(raw)[-1]        # samples as columns\
+\
+# Quick sanity checks\
+dim(X)\
+head(X[, 1:3])\
+# Samples as rows\
+Xs <- t(X)\
+\
+# Log-transform to reduce dominance of huge values\
+Xs_log <- log1p(Xs)\
+\
+# PCA (center + scale features)\
+pca <- prcomp(Xs_log, center = TRUE, scale. = TRUE)\
+\
+# Variance explained\
+pve <- (pca$sdev^2) / sum(pca$sdev^2)\
+pve[1:5]\
+scores <- as.data.frame(pca$x)\
+scores$Sample <- rownames(scores)\
+scores$Group <- groups[ scores$Sample ]\
+\
+ggplot(scores, aes(PC1, PC2, color = Group, label = Sample)) +\
+  geom_point(size = 3) +\
+  labs(\
+    title = "PCA (log1p, scaled)",\
+    x = paste0("PC1 (", round(100*pve[1], 1), "%)"),\
+    y = paste0("PC2 (", round(100*pve[2], 1), "%)")\
+  ) +\
+  theme_bw()\
+# Save PCA scores (sample coordinates)\
+write.csv(scores, "PCA_scores.csv", row.names = FALSE)\
+\
+# Save loadings (feature contributions)\
+loadings <- as.data.frame(pca$rotation)\
+loadings$Feature <- rownames(loadings)\
+write.csv(loadings, "PCA_loadings.csv", row.names = FALSE)\
+\
+# Save the plot\
+ggsave("PCA_PC1_PC2.png", width = 7, height = 5, dpi = 300)}
